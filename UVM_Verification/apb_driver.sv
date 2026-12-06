@@ -17,6 +17,10 @@ class apb_driver extends uvm_driver #(apb_seq_item);
 
   task run_phase(uvm_phase phase);
     apb_seq_item req;
+
+    // Initialize clocking-block outputs on a clocking event to avoid
+    // driving clockvars from an arbitrary simulation time slot.
+    @(vif.drv_cb);
     vif.drv_cb.PSEL    <= 1'b0;
     vif.drv_cb.PENABLE <= 1'b0;
     vif.drv_cb.PWRITE  <= 1'b0;
