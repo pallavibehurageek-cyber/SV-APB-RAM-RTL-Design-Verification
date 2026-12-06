@@ -13,14 +13,14 @@ The RAM uses byte addresses:
 
 Addresses must be word-aligned. Unaligned addresses and addresses above 0x7C return PSLVERR. The DUT is APB3-style and supports PREADY wait states and PSLVERR. PSTRB is not part of this version of the interface.
 
-The DUT parameter WAIT_STATES defaults to 2 in the UVM top. The scoreboard and monitor sample only completed transfers.
+The DUT parameter WAIT_STATES defaults to 2 in the UVM top. The scoreboard and monitor sample only completed transfers. Reset events are tracked separately from completed APB transactions.
 
 ## UVM architecture
 
 - apb_if.sv: APB interface and clocking blocks
 - apb_seq_item.sv: constrained-random APB transaction
 - apb_sequences.sv: write/read, full-memory, data-pattern, invalid-address, sequential and random sequences
-- apb_driver.sv: APB SETUP/ACCESS driver with PREADY polling and timeout
+- apb_driver.sv: APB SETUP/ACCESS driver with PREADY polling, clocking-block-aligned outputs and timeout
 - apb_monitor.sv: passive handshake-based transaction collection and reset event reporting
 - apb_agent.sv: active UVM agent
 - apb_scoreboard.sv: 32-word reference memory, PSLVERR and read-data checking
@@ -36,11 +36,11 @@ The file list is intended to be compiled from the repository root after enabling
 
 Example QuestaSim flow (adjust the UVM library path for your installation):
 
-```tcl
+~~~tcl
 vlib work
 vlog -sv +incdir+$env(UVM_HOME)/src $env(UVM_HOME)/src/uvm_pkg.sv -f UVM_Verification/filelist.f
 vsim -c -do "run -all; quit -f" apb_uvm_top
-```
+~~~
 
 For Xcelium, compile with the simulator's UVM support and the sources listed in filelist.f.
 
@@ -59,4 +59,4 @@ The UVM top uses WAIT_STATES=2 to exercise wait-state handling. Run additional e
 
 ## Validation status
 
-The environment is added as a verification implementation, but it has not yet been compiled or simulated in this repository's simulator. Do not treat the included test plan or coverage model as a passing regression until the UVM test and assertions have been run locally and the resulting logs have been reviewed.
+The separate Icarus Verilog smoke workflow exercises the RTL for WAIT_STATES=0, 1 and 2, but it does not compile UVM or the SVA checker. The UVM environment and assertion suite still require a simulator with compatible UVM and SystemVerilog Assertions support. Do not treat the UVM test plan or coverage model as a passing regression until those tools have compiled and run the test and the resulting logs have been reviewed.
