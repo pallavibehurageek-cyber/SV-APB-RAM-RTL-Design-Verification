@@ -53,19 +53,19 @@ class driver;
     forever begin
       gen2drv.get(t);
       case (t.oper)
-        write: begin
+        transaction::write: begin
           drive_transfer(1'b1, t.paddr, t.pwdata);
           $display("[DRV] WRITE addr=0x%08h data=0x%08h", t.paddr, t.pwdata);
         end
-        read: begin
+        transaction::read: begin
           drive_transfer(1'b0, t.paddr, 32'h0);
           $display("[DRV] READ addr=0x%08h", t.paddr);
         end
-        random: begin
+        transaction::random: begin
           drive_transfer(t.pwrite, t.paddr, t.pwdata);
           $display("[DRV] RANDOM transfer addr=0x%08h", t.paddr);
         end
-        error: begin
+        transaction::error: begin
           drive_transfer(t.pwrite, t.paddr, t.pwdata);
           $display("[DRV] INVALID-address transfer addr=0x%08h", t.paddr);
         end

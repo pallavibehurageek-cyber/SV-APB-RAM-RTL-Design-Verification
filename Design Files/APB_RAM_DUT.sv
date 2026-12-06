@@ -56,7 +56,7 @@ module apb_ram #(
         mem[i] <= 32'h0000_0000;
     end else begin
       if (psel && !penable) begin
-        wait_count <= WAIT_STATES[WAIT_COUNT_W-1:0];
+        wait_count <= WAIT_STATES;
       end else if (access_phase) begin
         if (wait_count != '0) begin
           wait_count <= wait_count - 1'b1;
@@ -72,8 +72,6 @@ module apb_ram #(
   initial begin
     if (DEPTH < 1)
       $fatal(1, "DEPTH must be at least 1");
-    if (WAIT_STATES < 0)
-      $fatal(1, "WAIT_STATES cannot be negative");
   end
 
 endmodule
