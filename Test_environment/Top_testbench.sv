@@ -1,26 +1,32 @@
-// Test-Bench Top Module
+// Top-level for the original mailbox-based APB RAM testbench.
+module tb_top;
+  environment env;
+  ram_if rif();
 
-module tb_top();
-  environment env;                             // Declare an instance of the environment class
-  
-  ram_if rif();                                // Declare an instance of the RAM interface
-  apb_ram dut(rif.pclk, rif.presetn, rif.psel, rif.penable, rif.pwrite, rif.paddr, rif.pwdata, rif.prdata, rif.pready, rif.pslverr);  // Instantiate the DUT (RAM module) with the RAM interface
-  
+  apb_ram #(.DEPTH(32), .WAIT_STATES(2)) dut (
+    .pclk(rif.pclk),
+    .presetn(rif.presetn),
+    .psel(rif.psel),
+    .penable(rif.penable),
+    .pwrite(rif.pwrite),
+    .paddr(rif.paddr),
+    .pwdata(rif.pwdata),
+    .prdata(rif.prdata),
+    .pready(rif.pready),
+    .pslverr(rif.pslverr)
+  );
+
+  initial rif.pclk = 1'b0;
+  always #10 rif.pclk = ~rif.pclk;
+
   initial begin
-    rif.pclk <= 0;                             // Initialize the clock signal of the RAM interface to 0
+    env = new(rif);
+    env.gen.count = 40;
+    env.main();
   end
-  
-  always #10 rif.pclk <= ~rif.pclk;             // Toggle the clock signal of the RAM interface every 10 time units
-  
+
   initial begin
-    env = new(rif);                            // Create an instance of the environment and pass the RAM interface
-    env.gen.count = 20;                         // Set the transaction count in the generator to 20
-    env.main();                                 // Call the main task of the environment to start the simulation
+    $dumpfile("APB_RAM.vcd");
+    $dumpvars(0, tb_top);
   end
-  
-  initial begin
-    $dumpfile("APB_RAM.vcd");                   // Specify the VCD dump file
-    $dumpvars(0, tb_top);                        // Dump all variables for waveform tracing
-  end
-  
 endmodule

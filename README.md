@@ -1,258 +1,134 @@
-# APB RAM — SystemVerilog RTL Design & Verification
+# APB RAM — SystemVerilog RTL and Verification
+
+## Project overview
+
+This repository contains a 32 x 32-bit APB RAM, an original mailbox-based SystemVerilog testbench, and a separate UVM verification environment with functional coverage and SystemVerilog Assertions.
+
+The APB RAM uses byte-addressed 32-bit words at addresses 0x00, 0x04, ... 0x7C. Unaligned addresses and addresses outside the implemented RAM range return PSLVERR. The DUT supports configurable ACCESS wait states through the WAIT_STATES parameter.
+
+## Repository structure
+
+~~~text
+Design Files/
+  APB_RAM_DUT.sv          APB3 RAM RTL
+  Interface.sv            Interface for the original class-based testbench
+  APB_RAM_DATA_PATH.png
+  FSM_AMBA_APB.png
+
+Test_environment/
+  transaction.sv          Mailbox testbench transaction
+  Generator.sv            Constrained-random transaction generator
+  Driver.sv               APB master driver with PREADY polling
+  Monitor.sv              Completed-transfer monitor
+  score_board.sv          32-word reference-memory scoreboard
+  Environment.sv          Mailbox-based environment
+  Top_testbench.sv        Original testbench top
+
+UVM_Verification/
+  apb_if.sv               UVM interface and clocking blocks
+  apb_seq_item.sv         UVM sequence item
+  apb_sequences.sv        Directed and random sequences
+  apb_read_seq.sv         Read-after-reset sequence
+  apb_driver.sv            APB master driver
+  apb_monitor.sv           Passive monitor and reset reporting
+  apb_agent.sv             UVM agent
+  apb_scoreboard.sv        Reference-memory scoreboard
+  apb_coverage.sv          Functional coverage and crosses
+  apb_env.sv               UVM environment
+  apb_test.sv              Full regression test
+  apb_pkg.sv               UVM package
+  apb_uvm_top.sv           Clock/reset/DUT/SVA integration
+  filelist.f               Compile file list
+
+Assertions/
+  apb_ram_sva.sv            APB protocol and response assertions
+
+Test_Results/
+  Historical simulation logs and waveform files
+~~~
+
+## Verification content
+
+### Original class-based testbench
+
+The original mailbox-based environment is retained and corrected to:
+- Generate legal aligned word addresses across all 32 words and invalid addresses for error testing.
+- Drive SETUP and ACCESS phases.
+- Wait for PREADY rather than using a fixed delay.
+- Sample only completed APB transfers.
+- Check all 32 memory words using an independent reference model.
+- Count scoreboard passes and failures and fail the run when mismatches occur.
+
+### UVM verification
+
+The UVM environment adds:
+- Sequence item, sequencer, driver, monitor, active agent and environment.
+- Directed full-memory write/readback.
+- Walking-one and walking-zero data patterns.
+- All-zero, all-one and alternating data patterns.
+- Invalid and unaligned address tests.
+- Sequential transfer and constrained-random tests.
+- Mid-test reset and read-after-reset checking.
+- Reference-memory scoreboard and transaction counters.
+- Functional coverage for word address, read/write, PSLVERR, wait states and selected crosses.
+
+### SystemVerilog Assertions
+
+The separate assertion checker verifies:
+- PENABLE requires PSEL.
+- SETUP is followed by ACCESS.
+- Address and control stability during wait states.
+- Write-data stability during write wait states.
+- PREADY is asserted only during ACCESS.
+- PSLVERR is asserted only on a completed transfer.
+- Valid addresses do not return PSLVERR.
+- Invalid addresses do return PSLVERR.
+- PENABLE drops after transfer completion.
+
+## Address map and protocol scope
+
+| Property | Value |
+|---|---|
+| Protocol | APB3-style |
+| RAM depth | 32 words |
+| Data width | 32 bits |
+| Address width | 32 bits |
+| Valid byte addresses | 0x00 to 0x7C, word-aligned |
+| Read/write | Supported |
+| Wait states | Parameterized with WAIT_STATES |
+| Error response | PSLVERR for unaligned/out-of-range accesses |
+| PSTRB | Not implemented in this APB3 version |
+
+## Running the original testbench
 
-> **Project status: In progress.** The RTL and modular SystemVerilog testbench are being developed and debugged. Scoreboard refinement and functional validation remain ongoing; this README does not claim completed verification sign-off.
+Compile the files in Design Files and Test_environment with your SystemVerilog simulator, ensuring Interface.sv and the RTL are compiled before Top_testbench.sv. The exact command depends on your simulator.
 
-📘 Project Overview
+## Running the UVM testbench
 
-This project implements a RAM-based peripheral using the AMBA Advanced Peripheral Bus (APB) and develops a SystemVerilog verification environment to evaluate its functional behavior.
+The UVM compile order is provided in UVM_Verification/filelist.f. Compile from the repository root and enable the UVM library supplied with your simulator.
 
-The project focuses on APB RTL design, transaction-level testbench development, simulation debug and an FPGA-oriented synthesis workflow. Functional validation and scoreboard refinement are still in progress.
+Example QuestaSim flow (adjust UVM_HOME and paths for your installation):
 
-The verification environment is organized around reusable components for generating transactions, driving the APB interface, monitoring activity, and checking the design response.
+~~~tcl
+vlib work
+vlog -sv +incdir+$env(UVM_HOME)/src $env(UVM_HOME)/src/uvm_pkg.sv -f UVM_Verification/filelist.f
+vsim -c apb_uvm_top -do "run -all; quit -f"
+~~~
 
----
+The UVM top currently instantiates the DUT with WAIT_STATES=2. Run additional elaborations with WAIT_STATES=0 and WAIT_STATES=1 to exercise the zero-wait and one-wait coverage bins as well.
 
-🎯 Objectives
+## Simulation evidence and status
 
-- Implement an APB-based RAM using SystemVerilog.
-- Model APB read and write transactions.
-- Develop a structured verification environment.
-- Generate stimulus for different APB operations.
-- Monitor transactions at the interface.
-- Compare expected and observed behavior.
-- Analyze simulation results for functional correctness.
-- Synthesize the design for FPGA implementation.
+Files already present under Test_Results are retained as historical project artifacts. The older text log includes scoreboard mismatches and must not be interpreted as a passing verification result.
 
----
+The upgraded RTL, class-based environment, UVM environment and SVA checker have been added to the repository. A clean compile, simulation run, assertion summary and functional-coverage report still need to be generated with a supported local simulator before claiming verification sign-off.
 
-🚌 APB Interface
+## Tools
 
-The Advanced Peripheral Bus (APB) is a low-complexity AMBA interface commonly used for communication with peripheral blocks.
-
-An APB transfer is organized into two main phases:
-
-        APB TRANSFER
-
-          ┌─────────┐
-          │  SETUP  │
-          └────┬────┘
-               │
-               ▼
-          ┌─────────┐
-          │ ENABLE  │
-          └─────────┘
-
-During a write transaction, address and write data are presented to the peripheral.
-
-During a read transaction, the peripheral returns the requested memory data through the APB read-data path.
-
----
-
-🧩 Design Architecture
-
-The project can be viewed as four major sections:
-
-               ┌─────────────────────┐
-               │      APB Master     │
-               │   / Test Stimulus   │
-               └──────────┬──────────┘
-                          │
-                          ▼
-                 ┌─────────────────┐
-                 │    APB RAM      │
-                 │      RTL        │
-                 └────────┬────────┘
-                          │
-                          ▼
-                 ┌─────────────────┐
-                 │ Memory Storage  │
-                 └─────────────────┘
-
-The verification side operates around the DUT to generate transactions, observe the APB interface, and determine whether the resulting behavior matches the expected operation.
-
----
-
-🧪 Verification Environment
-
-The test environment contains dedicated components for handling different verification tasks.
-
-Generator
-
-Creates APB transactions and provides the required stimulus for the DUT.
-
-Driver
-
-Converts generated transactions into signal-level activity on the APB interface.
-
-Monitor
-
-Observes APB signals and collects information about the transactions taking place.
-
-Scoreboard
-
-Checks the observed results against the expected behavior and helps identify functional mismatches.
-
-Testbench
-
-Connects the verification components with the APB RAM design and controls the simulation flow.
-
----
-
-🔄 Verification Flow
-
-Test Scenario
-      ↓
-Transaction Generation
-      ↓
-Driver
-      ↓
-APB Interface
-      ↓
-APB RAM DUT
-      ↓
-Monitor
-      ↓
-Expected vs. Observed Comparison
-      ↓
-Test Result
-
-This structure separates stimulus generation, signal driving, monitoring, and checking, making the verification flow easier to understand and extend.
-
----
-
-💾 APB RAM Operation
-
-The RAM is accessed through APB transactions.
-
-Write Operation
-
-1. Select the APB peripheral
-2. Provide the memory address
-3. Indicate a write operation
-4. Drive write data
-5. Complete the APB transfer
-6. Store the data in the selected memory location
-
-Read Operation
-
-1. Select the APB peripheral
-2. Provide the memory address
-3. Indicate a read operation
-4. Complete the APB transfer
-5. Return the stored data
-
-The verification environment can then check whether the returned data matches the value previously written to the corresponding location.
-
----
-
-📊 Simulation & Verification
-
-Simulation is used to evaluate the functional behavior of the APB RAM.
-
-The verification process focuses on:
-
-- APB write transactions
-- APB read transactions
-- Address handling
-- Data transfer
-- Memory storage and retrieval
-- Reset behavior
-- Expected-versus-observed results
-
-The project documentation identifies Aldec Riviera Pro 2022.04 as the simulation environment used for the design and verification flow.
-
----
-
-⚙️ Synthesis Flow
-
-The documented workflow targets Intel Quartus Prime with a MAX 10 FPGA. Because functional validation is still in progress, this synthesis flow should not be interpreted as completed verification sign-off or a validated FPGA deployment.
-
-The overall flow is:
-
-SystemVerilog RTL
-       ↓
-Functional Simulation
-       ↓
-Verification
-       ↓
-RTL Synthesis
-       ↓
-FPGA Netlist
-       ↓
-MAX 10 Target
-
-This gives the project exposure beyond simulation and connects RTL development with practical FPGA implementation.
-
-
----
-
-🛠️ Tools & Technologies
-
-Area| Technology
-HDL| SystemVerilog
-Protocol| AMBA APB
-Design Type| APB RAM
-Verification| SystemVerilog Test Environment
-Simulation| Aldec Riviera Pro 2022.04
-Synthesis| Intel Quartus Prime
-FPGA Target| Intel MAX 10
-
----
-
-🧠 Skills Demonstrated
-
-- SystemVerilog RTL Design
-- APB Protocol
-- Digital Design
-- Memory / RAM Modeling
-- Testbench Development
-- Transaction-Based Verification
-- Generator-Driver-Monitor Architecture
-- Scoreboard-Based Checking
-- Simulation Debugging
-- RTL Synthesis
-- FPGA Design Flow
-
----
-
-📚 Key Learning Outcomes
-
-This project provides practical experience in:
-
-- Understanding the APB bus transaction flow
-- Designing protocol-based RTL
-- Connecting a memory model to a peripheral interface
-- Building a structured SystemVerilog verification environment
-- Generating and monitoring digital transactions
-- Checking functional correctness using a scoreboard
-- Interpreting simulation results
-- Moving verified RTL toward FPGA synthesis
-
----
-
-🔍 Why This Project Matters
-
-This project combines three important areas of digital hardware development:
-
-        RTL DESIGN
-            +
-      FUNCTIONAL
-       VERIFICATION
-            +
-        FPGA FLOW
-
-It therefore demonstrates experience with both design and verification, rather than focusing only on writing RTL.
-
----
-
-📌 Project Summary
-
-Project: APB RAM Design & Verification using SystemVerilog 
-Protocol: AMBA APB
-HDL: SystemVerilog
-Verification: Structured SystemVerilog Test Environment
-Simulation: Aldec Riviera Pro 2022.04
-Synthesis: Intel Quartus Prime
-Target: MAX 10 FPGA
-
----
+- SystemVerilog
+- AMBA APB
+- UVM
+- SystemVerilog Assertions
+- Functional coverage
+- Aldec Riviera-PRO / QuestaSim / Xcelium (depending on available UVM support)
+- Git and GitHub
