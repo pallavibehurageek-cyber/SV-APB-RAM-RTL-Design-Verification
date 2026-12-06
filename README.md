@@ -1,258 +1,126 @@
-# APB RAM — SystemVerilog RTL Design & Verification
+# APB RAM — SystemVerilog RTL & UVM Verification
 
-> **Project status: In progress.** The RTL and modular SystemVerilog testbench are being developed and debugged. Scoreboard refinement and functional validation remain ongoing; this README does not claim completed verification sign-off.
+A SystemVerilog implementation and verification project for a **32-word × 32-bit APB RAM peripheral**. The repository brings together APB RTL, a modular verification environment, protocol checks, functional coverage, and a lightweight simulation smoke-test workflow.
 
-📘 Project Overview
+> **Verification status:** Source-level verification infrastructure is included. An Icarus Verilog smoke test is not equivalent to executing the UVM environment; UVM, assertions, and coverage results must be confirmed with a compatible simulator before claiming full regression sign-off. No unmeasured coverage percentage or passing UVM regression is claimed here.
 
-This project implements a RAM-based peripheral using the AMBA Advanced Peripheral Bus (APB) and develops a SystemVerilog verification environment to evaluate its functional behavior.
+## Project Overview
 
-The project focuses on APB RTL design, transaction-level testbench development, simulation debug and an FPGA-oriented synthesis workflow. Functional validation and scoreboard refinement are still in progress.
+The design implements a memory-mapped RAM accessed through the AMBA Advanced Peripheral Bus (APB). The verification work focuses on checking legal APB transfers, memory read/write behavior, reset handling, and wait-state behavior.
 
-The verification environment is organized around reusable components for generating transactions, driving the APB interface, monitoring activity, and checking the design response.
+### Design highlights
 
----
+- 32 words × 32 bits of memory
+- APB slave interface
+- Configurable wait-state behavior
+- Synchronous reset handling
+- Read and write transaction support
+- SystemVerilog RTL and verification sources
 
-🎯 Objectives
+## APB Protocol
 
-- Implement an APB-based RAM using SystemVerilog.
-- Model APB read and write transactions.
-- Develop a structured verification environment.
-- Generate stimulus for different APB operations.
-- Monitor transactions at the interface.
-- Compare expected and observed behavior.
-- Analyze simulation results for functional correctness.
-- Synthesize the design for FPGA implementation.
+An APB transfer consists of a setup phase followed by an access phase.
 
----
+| Phase | Key behavior |
+|---|---|
+| Setup | The master asserts `PSEL`; address, direction, and write data are presented |
+| Access | The master asserts `PENABLE`; the transfer completes when `PREADY` is high |
 
-🚌 APB Interface
+For writes, the peripheral captures `PWDATA` at the completed access. For reads, the peripheral provides `PRDATA` for the selected address. Wait states are represented by the peripheral holding `PREADY` low during the access phase.
 
-The Advanced Peripheral Bus (APB) is a low-complexity AMBA interface commonly used for communication with peripheral blocks.
+## Architecture
 
-An APB transfer is organized into two main phases:
+```text
+                 APB Master / Testbench
+                          |
+                          v
+                 APB Interface Signals
+                          |
+                          v
+                 +------------------+
+                 |    APB RAM DUT   |
+                 |  32 × 32 memory  |
+                 +------------------+
+                          |
+                          v
+                  Read / Write Data
 
-        APB TRANSFER
+       Verification environment observes the interface,
+       checks transactions, and records functional coverage.
+```
 
-          ┌─────────┐
-          │  SETUP  │
-          └────┬────┘
-               │
-               ▼
-          ┌─────────┐
-          │ ENABLE  │
-          └─────────┘
+## Verification Environment
 
-During a write transaction, address and write data are presented to the peripheral.
+The repository includes modular SystemVerilog verification components intended to separate stimulus, signal-level driving, observation, and checking.
 
-During a read transaction, the peripheral returns the requested memory data through the APB read-data path.
+| Component | Responsibility |
+|---|---|
+| Sequence / stimulus | Creates APB transaction scenarios |
+| Driver | Drives APB signals according to the transfer protocol |
+| Monitor | Observes completed bus transfers |
+| Scoreboard | Compares observed behavior with the expected memory model |
+| Assertions | Check protocol and interface properties |
+| Functional coverage | Tracks exercised transaction and protocol scenarios |
+| Tests | Organize directed and randomized verification scenarios |
 
----
+The exact runtime support for UVM, SystemVerilog Assertions (SVA), and functional coverage depends on the simulator and license configuration. A basic Icarus Verilog smoke test should be treated separately from a full UVM/SVA regression.
 
-🧩 Design Architecture
+## Verification Scenarios
 
-The project can be viewed as four major sections:
+The verification plan is intended to exercise:
 
-               ┌─────────────────────┐
-               │      APB Master     │
-               │   / Test Stimulus   │
-               └──────────┬──────────┘
-                          │
-                          ▼
-                 ┌─────────────────┐
-                 │    APB RAM      │
-                 │      RTL        │
-                 └────────┬────────┘
-                          │
-                          ▼
-                 ┌─────────────────┐
-                 │ Memory Storage  │
-                 └─────────────────┘
+- Reset and post-reset behavior
+- APB write and read transfers
+- Read-after-write data integrity
+- Multiple memory addresses
+- Boundary and address-handling cases
+- Wait-state insertion and completion
+- Back-to-back transfers
+- Protocol phase sequencing
+- Scoreboard detection of mismatches
 
-The verification side operates around the DUT to generate transactions, observe the APB interface, and determine whether the resulting behavior matches the expected operation.
+## Simulation and Validation
 
----
+The repository includes an Icarus Verilog smoke-test workflow for basic RTL-level checks. Use a simulator with UVM and SVA support to compile and execute the full class-based verification environment and collect functional coverage.
 
-🧪 Verification Environment
+Before treating the project as fully verified, confirm all of the following in the target simulator:
 
-The test environment contains dedicated components for handling different verification tasks.
+1. RTL and testbench compile without errors.
+2. Directed tests complete successfully.
+3. Wait-state and back-to-back scenarios behave as expected.
+4. Assertions are enabled and report no unexpected failures.
+5. Scoreboard checks pass for the exercised transactions.
+6. Functional coverage is collected and reviewed.
 
-Generator
+Do not interpret a successful smoke test as proof that the complete UVM environment has been compiled or run.
 
-Creates APB transactions and provides the required stimulus for the DUT.
+## Tools & Technologies
 
-Driver
+- **HDL:** SystemVerilog
+- **Bus protocol:** AMBA APB
+- **Verification:** SystemVerilog / UVM-oriented components
+- **Protocol checking:** SystemVerilog Assertions
+- **Smoke testing:** Icarus Verilog
+- **Automation:** GitHub Actions CI
 
-Converts generated transactions into signal-level activity on the APB interface.
+## Skills Demonstrated
 
-Monitor
+- APB protocol implementation and transaction sequencing
+- SystemVerilog RTL design
+- Memory-mapped peripheral design
+- Modular testbench architecture
+- Transaction monitoring and scoreboard-based checking
+- Protocol assertion development
+- Functional coverage planning
+- Simulation debugging and CI workflow integration
 
-Observes APB signals and collects information about the transactions taking place.
+## Repository
 
-Scoreboard
-
-Checks the observed results against the expected behavior and helps identify functional mismatches.
-
-Testbench
-
-Connects the verification components with the APB RAM design and controls the simulation flow.
-
----
-
-🔄 Verification Flow
-
-Test Scenario
-      ↓
-Transaction Generation
-      ↓
-Driver
-      ↓
-APB Interface
-      ↓
-APB RAM DUT
-      ↓
-Monitor
-      ↓
-Expected vs. Observed Comparison
-      ↓
-Test Result
-
-This structure separates stimulus generation, signal driving, monitoring, and checking, making the verification flow easier to understand and extend.
-
----
-
-💾 APB RAM Operation
-
-The RAM is accessed through APB transactions.
-
-Write Operation
-
-1. Select the APB peripheral
-2. Provide the memory address
-3. Indicate a write operation
-4. Drive write data
-5. Complete the APB transfer
-6. Store the data in the selected memory location
-
-Read Operation
-
-1. Select the APB peripheral
-2. Provide the memory address
-3. Indicate a read operation
-4. Complete the APB transfer
-5. Return the stored data
-
-The verification environment can then check whether the returned data matches the value previously written to the corresponding location.
+This project is maintained as a standalone APB RAM design-and-verification repository. It is separate from the AXI4-Lite PWM peripheral project.
 
 ---
 
-📊 Simulation & Verification
-
-Simulation is used to evaluate the functional behavior of the APB RAM.
-
-The verification process focuses on:
-
-- APB write transactions
-- APB read transactions
-- Address handling
-- Data transfer
-- Memory storage and retrieval
-- Reset behavior
-- Expected-versus-observed results
-
-The project documentation identifies Aldec Riviera Pro 2022.04 as the simulation environment used for the design and verification flow.
-
----
-
-⚙️ Synthesis Flow
-
-The documented workflow targets Intel Quartus Prime with a MAX 10 FPGA. Because functional validation is still in progress, this synthesis flow should not be interpreted as completed verification sign-off or a validated FPGA deployment.
-
-The overall flow is:
-
-SystemVerilog RTL
-       ↓
-Functional Simulation
-       ↓
-Verification
-       ↓
-RTL Synthesis
-       ↓
-FPGA Netlist
-       ↓
-MAX 10 Target
-
-This gives the project exposure beyond simulation and connects RTL development with practical FPGA implementation.
-
-
----
-
-🛠️ Tools & Technologies
-
-Area| Technology
-HDL| SystemVerilog
-Protocol| AMBA APB
-Design Type| APB RAM
-Verification| SystemVerilog Test Environment
-Simulation| Aldec Riviera Pro 2022.04
-Synthesis| Intel Quartus Prime
-FPGA Target| Intel MAX 10
-
----
-
-🧠 Skills Demonstrated
-
-- SystemVerilog RTL Design
-- APB Protocol
-- Digital Design
-- Memory / RAM Modeling
-- Testbench Development
-- Transaction-Based Verification
-- Generator-Driver-Monitor Architecture
-- Scoreboard-Based Checking
-- Simulation Debugging
-- RTL Synthesis
-- FPGA Design Flow
-
----
-
-📚 Key Learning Outcomes
-
-This project provides practical experience in:
-
-- Understanding the APB bus transaction flow
-- Designing protocol-based RTL
-- Connecting a memory model to a peripheral interface
-- Building a structured SystemVerilog verification environment
-- Generating and monitoring digital transactions
-- Checking functional correctness using a scoreboard
-- Interpreting simulation results
-- Moving verified RTL toward FPGA synthesis
-
----
-
-🔍 Why This Project Matters
-
-This project combines three important areas of digital hardware development:
-
-        RTL DESIGN
-            +
-      FUNCTIONAL
-       VERIFICATION
-            +
-        FPGA FLOW
-
-It therefore demonstrates experience with both design and verification, rather than focusing only on writing RTL.
-
----
-
-📌 Project Summary
-
-Project: APB RAM Design & Verification using SystemVerilog 
-Protocol: AMBA APB
-HDL: SystemVerilog
-Verification: Structured SystemVerilog Test Environment
-Simulation: Aldec Riviera Pro 2022.04
-Synthesis: Intel Quartus Prime
-Target: MAX 10 FPGA
-
----
+**Project:** APB RAM — RTL Design & Verification  
+**Memory organization:** 32 × 32 bits  
+**Interface:** AMBA APB  
+**Primary HDL:** SystemVerilog
