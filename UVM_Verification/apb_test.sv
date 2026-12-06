@@ -60,6 +60,8 @@ class apb_full_test extends uvm_test;
     random_seq.num_transactions = 250;
     random_seq.start(env.agent.sequencer);
 
+    // Allow the passive monitor/scoreboard to consume the final completed transfer.
+    repeat (2) @(posedge vif.PCLK);
     phase.drop_objection(this);
   endtask
 endclass

@@ -1,4 +1,5 @@
 // Transaction generator for the legacy mailbox-based environment.
+// It waits for the scoreboard acknowledgement before issuing the next item.
 class generator;
   transaction t;
   mailbox #(transaction) gen2drv;
@@ -17,7 +18,7 @@ class generator;
         $fatal(1, "[GEN] Transaction randomization failed");
       gen2drv.put(t.copy());
       t.display("GEN");
-      @(nxt_drv);
+      // The monitor/scoreboard acknowledgement serializes transfers.
       @(nxt_sco);
       $display("-----------------------------------------------");
     end
