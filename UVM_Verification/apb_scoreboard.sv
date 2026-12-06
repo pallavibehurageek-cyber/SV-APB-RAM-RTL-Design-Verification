@@ -4,11 +4,16 @@ class apb_scoreboard extends uvm_scoreboard;
   uvm_analysis_imp #(apb_seq_item, apb_scoreboard) analysis_export;
   logic [31:0] expected_mem [0:31];
   int unsigned total_count;
+  int unsigned reset_count;
   int unsigned pass_count;
   int unsigned fail_count;
 
   function new(string name = "apb_scoreboard", uvm_component parent);
     super.new(name, parent);
+    total_count = 0;
+    reset_count = 0;
+    pass_count = 0;
+    fail_count = 0;
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -28,13 +33,17 @@ class apb_scoreboard extends uvm_scoreboard;
 
   function void write(apb_seq_item tr);
     int unsigned index;
-    total_count++;
 
+    // A reset event is reported separately and is not counted as an APB
+    // transaction. The reference model follows the DUT's reset behavior.
     if (tr.is_reset) begin
+      reset_count++;
       clear_model();
       `uvm_info("APB_SCB", "Reference RAM cleared after reset", UVM_LOW)
       return;
     end
+
+    total_count++;
 
     if (!valid_address(tr.PADDR)) begin
       if (tr.PSLVERR === 1'b1) begin
@@ -74,10 +83,11 @@ class apb_scoreboard extends uvm_scoreboard;
     super.report_phase(phase);
     `uvm_info("APB_SCB", "========== SCOREBOARD SUMMARY ==========", UVM_NONE)
     `uvm_info("APB_SCB", $sformatf("Observed transactions : %0d", total_count), UVM_NONE)
+    `uvm_info("APB_SCB", $sformatf("Reset events          : %0d", reset_count), UVM_NONE)
     `uvm_info("APB_SCB", $sformatf("Passing checks        : %0d", pass_count), UVM_NONE)
     `uvm_info("APB_SCB", $sformatf("Failing checks        : %0d", fail_count), UVM_NONE)
     if (fail_count != 0)
-      `uvm_error("APB_SCB", "APB RAM verification failed")
+      `uvm_fatal("APB_SCB", $sformatf("APB RAM verification failed with %0d failing checks", fail_count))
     else
       `uvm_info("APB_SCB", "All observed APB RAM checks passed", UVM_NONE)
   endfunction
