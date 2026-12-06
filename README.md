@@ -2,7 +2,7 @@
 
 ## Project overview
 
-This repository contains a 32 x 32-bit APB RAM, an original mailbox-based SystemVerilog testbench, and a separate UVM verification environment with functional coverage and SystemVerilog Assertions.
+This repository contains a 32 x 32-bit APB RAM, an original mailbox-based SystemVerilog testbench, a separate UVM verification environment with functional coverage, and a SystemVerilog Assertions checker.
 
 The APB RAM uses byte-addressed 32-bit words at addresses 0x00, 0x04, ... 0x7C. Unaligned addresses and addresses outside the implemented RAM range return PSLVERR. The DUT supports configurable ACCESS wait states through the WAIT_STATES parameter.
 
@@ -24,6 +24,10 @@ Test_environment/
   Environment.sv          Mailbox-based environment
   Top_testbench.sv        Original testbench top
 
+Verification_Smoke/
+  apb_ram_smoke_tb.sv     Self-checking RTL smoke test without UVM
+  README.md               Local run instructions
+
 UVM_Verification/
   apb_if.sv               UVM interface and clocking blocks
   apb_seq_item.sv         UVM sequence item
@@ -43,11 +47,27 @@ UVM_Verification/
 Assertions/
   apb_ram_sva.sv            APB protocol and response assertions
 
+.github/workflows/
+  apb-rtl-smoke.yml         Automated RTL smoke test for WAIT_STATES=0,1,2
+
 Test_Results/
   Historical simulation logs and waveform files
 ~~~
 
 ## Verification content
+
+### Fast RTL smoke test
+
+A self-checking testbench in `Verification_Smoke/` checks reset initialization, write/readback across all 32 words, APB SETUP/ACCESS response behavior, wait-state latency, invalid-address errors, and response deassertion. GitHub Actions runs it using Icarus Verilog for `WAIT_STATES=0`, `1`, and `2`.
+
+Run locally from the repository root:
+
+~~~sh
+iverilog -g2012 -s apb_ram_smoke_tb -P apb_ram_smoke_tb.WAIT_STATES=2 -o apb_ram_smoke.vvp "Design Files/APB_RAM_DUT.sv" Verification_Smoke/apb_ram_smoke_tb.sv
+vvp apb_ram_smoke.vvp
+~~~
+
+This smoke test is not a substitute for the UVM regression or SVA checks. The automated workflow does not compile UVM or the assertion checker.
 
 ### Original class-based testbench
 
@@ -121,7 +141,7 @@ The UVM top currently instantiates the DUT with WAIT_STATES=2. Run additional el
 
 Files already present under Test_Results are retained as historical project artifacts. The older text log includes scoreboard mismatches and must not be interpreted as a passing verification result.
 
-The upgraded RTL, class-based environment, UVM environment and SVA checker have been added to the repository. A clean compile, simulation run, assertion summary and functional-coverage report still need to be generated with a supported local simulator before claiming verification sign-off.
+The smoke test and GitHub Actions workflow have been added, but their first hosted run has not yet been inspected. The UVM environment and SVA checker also still require a compatible simulator run. Do not treat the test plan or coverage model as a passing full verification regression until the resulting compile, simulation, assertion and coverage logs have been reviewed.
 
 ## Tools
 
@@ -130,5 +150,6 @@ The upgraded RTL, class-based environment, UVM environment and SVA checker have 
 - UVM
 - SystemVerilog Assertions
 - Functional coverage
-- Aldec Riviera-PRO / QuestaSim / Xcelium (depending on available UVM support)
+- Icarus Verilog (RTL smoke test)
+- Aldec Riviera-PRO / QuestaSim / Xcelium (UVM/SVA, depending on available support)
 - Git and GitHub
